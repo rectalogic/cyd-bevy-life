@@ -7,8 +7,8 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
+use bevy::prelude::*;
 use embassy_executor::Spawner;
-use embassy_time::{Duration, Timer};
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
 use esp_hal::timer::timg::TimerGroup;
@@ -26,7 +26,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 )]
 #[esp_rtos::main]
 async fn main(spawner: Spawner) -> ! {
-    // generator version: 1.1.0
+    // generator version: 1.2.0
 
     esp_println::logger::init_logger_from_env();
 
@@ -40,13 +40,24 @@ async fn main(spawner: Spawner) -> ! {
 
     info!("Embassy initialized!");
 
+    let display = cyd_bevy_life::display::Display::new(cyd_bevy_life::display::Peripherals {
+        spi2: peripherals.SPI2,
+        dc: peripherals.GPIO2,
+        rst: peripherals.GPIO4,
+        miso: peripherals.GPIO12,
+        mosi: peripherals.GPIO13,
+        sclk: peripherals.GPIO14,
+        cs: peripherals.GPIO15,
+        bl: peripherals.GPIO21,
+    });
+
     // TODO: Spawn some tasks
     let _ = spawner;
 
-    loop {
-        info!("Hello world!");
-        Timer::after(Duration::from_secs(1)).await;
-    }
+    let mut app = App::new();
+    app.insert_non_send_resource(display)
+        .add_plugins(cyd_bevy_life::plugin::app::plugin);
+    cyd_bevy_life::plugin::runner::run(app, 30).await
 
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v~1.0/examples
 }
