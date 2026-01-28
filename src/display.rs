@@ -40,10 +40,9 @@ type InternalDisplay<'a> = mipidsi::Display<
 
 static DISPLAY_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
 
-pub const CENTER: Point = Point::new(
-    (ILI9341Rgb565::FRAMEBUFFER_SIZE.1 / 2) as i32,
-    (ILI9341Rgb565::FRAMEBUFFER_SIZE.0 / 2) as i32,
-);
+pub const DISPLAY_WIDTH: u16 = ILI9341Rgb565::FRAMEBUFFER_SIZE.1;
+pub const DISPLAY_HEIGHT: u16 = ILI9341Rgb565::FRAMEBUFFER_SIZE.0;
+pub const CENTER: Point = Point::new((DISPLAY_WIDTH / 2) as i32, (DISPLAY_HEIGHT / 2) as i32);
 
 pub struct Peripherals {
     pub spi2: SPI2<'static>,
