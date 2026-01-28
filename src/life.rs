@@ -1,3 +1,5 @@
+use crate::display::{DISPLAY_HEIGHT, DISPLAY_WIDTH};
+use bevy::prelude::*;
 use embedded_graphics::{
     pixelcolor::Rgb565,
     prelude::*,
@@ -5,9 +7,8 @@ use embedded_graphics::{
 };
 use esp_hal::rng::Rng;
 
-use crate::display::{DISPLAY_HEIGHT, DISPLAY_WIDTH};
-
 // Based on https://github.com/georgik/esp32-conways-game-of-life-rs/blob/main/esp32-s3-lcd-ev-board-embassy/src/main.rs
+#[derive(Resource)]
 pub struct Grid {
     rng: Rng,
     grid: [[u8; Self::GRID_WIDTH]; Self::GRID_HEIGHT],
@@ -27,10 +28,10 @@ impl Grid {
     const GRID_HEIGHT: usize = (DISPLAY_HEIGHT / Self::CELL_SIZE as u16) as usize;
 
     #[rustfmt::skip]
-    const NEIGHBORS: [(usize, usize); 8] = [
-        (0, 0), (1, 0), (2, 0),
-        (0, 1),         (2, 1),
-        (0, 2), (1, 2), (2, 2)
+    const NEIGHBORS: [(i8, i8); 8] = [
+        (-1, -1), (0, -1), (1, -1),
+        (-1,  0),          (1,  0),
+        (-1,  1), (0,  1), (1,  1)
     ];
 
     pub fn new() -> Self {
@@ -52,9 +53,11 @@ impl Grid {
             for x in 0..Self::GRID_WIDTH {
                 // Count neighbors: consider a cell alive if its age is >0.
                 let mut alive_neighbors = 0;
-                Self::NEIGHBORS.iter().for_each(|(i, j)| {
-                    let nx = (x + i + Self::GRID_WIDTH - 1) % Self::GRID_WIDTH;
-                    let ny = (y + j + Self::GRID_HEIGHT - 1) % Self::GRID_HEIGHT;
+                Self::NEIGHBORS.iter().for_each(|&(i, j)| {
+                    let nx = ((x as isize + i as isize + Self::GRID_WIDTH as isize)
+                        % Self::GRID_WIDTH as isize) as usize;
+                    let ny = ((y as isize + j as isize + Self::GRID_HEIGHT as isize)
+                        % Self::GRID_HEIGHT as isize) as usize;
                     if self.grid[ny][nx] > 0 {
                         alive_neighbors += 1;
                     }
@@ -95,37 +98,39 @@ impl Grid {
     }
 
     /// Draws the game grid using the cell age for color.
-    fn render<D: DrawTarget<Color = Rgb565>>(&self, display: &mut D) -> Result<(), D::Error> {
+    pub fn render<D: DrawTarget<Color = Rgb565>>(&self, display: &mut D) -> Result<(), D::Error> {
+        display.clear(Rgb565::BLACK)?;
         let border_color = Rgb565::new(230, 230, 230);
-        for (y, row) in self.grid.iter().enumerate() {
-            for (x, &age) in row.iter().enumerate() {
-                let point = Point::new(x as i32 * 7, y as i32 * 7);
-                if age > 0 {
-                    // Draw a border then fill with color based on age.
-                    Rectangle::new(
-                        point,
-                        Size::new(Self::CELL_SIZE as u32, Self::CELL_SIZE as u32),
-                    )
-                    .into_styled(PrimitiveStyle::with_fill(border_color))
-                    .draw(display)?;
-                    // Draw an inner cell with color according to age.
-                    Rectangle::new(
-                        point + Point::new(1, 1),
-                        Size::new(Self::CELL_SIZE as u32 - 2, Self::CELL_SIZE as u32 - 2),
-                    )
-                    .into_styled(PrimitiveStyle::with_fill(Self::age_to_color(age)))
-                    .draw(display)?;
-                } else {
-                    // Draw a dead cell as black.
-                    Rectangle::new(
-                        point,
-                        Size::new(Self::CELL_SIZE as u32, Self::CELL_SIZE as u32),
-                    )
-                    .into_styled(PrimitiveStyle::with_fill(Rgb565::BLACK))
-                    .draw(display)?;
-                }
-            }
-        }
+        self.grid
+            .iter()
+            .enumerate()
+            .try_for_each(|(y, row)| -> Result<(), D::Error> {
+                row.iter()
+                    .enumerate()
+                    .filter(|&(_, &age)| age > 0)
+                    .try_for_each(|(x, &age)| -> Result<(), D::Error> {
+                        let point = Point::new(
+                            (x * Self::CELL_SIZE as usize) as i32,
+                            (y * Self::CELL_SIZE as usize) as i32,
+                        );
+                        // Draw a border then fill with color based on age.
+                        Rectangle::new(
+                            point,
+                            Size::new(Self::CELL_SIZE as u32, Self::CELL_SIZE as u32),
+                        )
+                        .into_styled(PrimitiveStyle::with_fill(border_color))
+                        .draw(display)?;
+                        // Draw an inner cell with color according to age.
+                        Rectangle::new(
+                            point + Point::new(1, 1),
+                            Size::new(Self::CELL_SIZE as u32 - 2, Self::CELL_SIZE as u32 - 2),
+                        )
+                        .into_styled(PrimitiveStyle::with_fill(Self::age_to_color(age)))
+                        .draw(display)?;
+                        Ok(())
+                    })?;
+                Ok(())
+            })?;
         Ok(())
     }
 }
