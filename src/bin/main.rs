@@ -57,7 +57,7 @@ async fn main(spawner: Spawner) -> ! {
     let mut app = App::new();
     app.insert_non_send_resource(display)
         .add_plugins(cyd_bevy_life::plugin::app::plugin);
-    cyd_bevy_life::plugin::runner::run(app, 30).await
+    cyd_bevy_life::runner::run(app, 30).await
 
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v~1.0/examples
 }
