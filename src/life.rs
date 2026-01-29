@@ -1,10 +1,6 @@
 use crate::display::{DISPLAY_HEIGHT, DISPLAY_WIDTH};
 use bevy::prelude::*;
-use embedded_graphics::{
-    pixelcolor::Rgb565,
-    prelude::*,
-    primitives::{PrimitiveStyle, Rectangle},
-};
+use embedded_graphics::{pixelcolor::Rgb565, prelude::*};
 use esp_hal::rng::Rng;
 
 // Based on https://github.com/georgik/esp32-conways-game-of-life-rs/blob/main/esp32-s3-lcd-ev-board-embassy/src/main.rs
@@ -99,38 +95,26 @@ impl Grid {
 
     /// Draws the game grid using the cell age for color.
     pub fn render<D: DrawTarget<Color = Rgb565>>(&self, display: &mut D) -> Result<(), D::Error> {
-        display.clear(Rgb565::BLACK)?;
         let border_color = Rgb565::new(230, 230, 230);
-        self.grid
-            .iter()
-            .enumerate()
-            .try_for_each(|(y, row)| -> Result<(), D::Error> {
-                row.iter()
-                    .enumerate()
-                    .filter(|&(_, &age)| age > 0)
-                    .try_for_each(|(x, &age)| -> Result<(), D::Error> {
-                        let point = Point::new(
-                            (x * Self::CELL_SIZE as usize) as i32,
-                            (y * Self::CELL_SIZE as usize) as i32,
-                        );
-                        // Draw a border then fill with color based on age.
-                        Rectangle::new(
-                            point,
-                            Size::new(Self::CELL_SIZE as u32, Self::CELL_SIZE as u32),
-                        )
-                        .into_styled(PrimitiveStyle::with_fill(border_color))
-                        .draw(display)?;
-                        // Draw an inner cell with color according to age.
-                        Rectangle::new(
-                            point + Point::new(1, 1),
-                            Size::new(Self::CELL_SIZE as u32 - 2, Self::CELL_SIZE as u32 - 2),
-                        )
-                        .into_styled(PrimitiveStyle::with_fill(Self::age_to_color(age)))
-                        .draw(display)?;
-                        Ok(())
-                    })?;
-                Ok(())
-            })?;
-        Ok(())
+        let pixels = self.grid.iter().flat_map(|row| {
+            (0..Self::CELL_SIZE).flat_map(|y| {
+                row.iter().flat_map(move |&age| {
+                    if age > 0 {
+                        if y == 0 || y == Self::CELL_SIZE - 1 {
+                            [border_color; Self::CELL_SIZE as usize]
+                        } else {
+                            let color = Self::age_to_color(age);
+                            let mut cell = [color; Self::CELL_SIZE as usize];
+                            cell[0] = border_color;
+                            cell[Self::CELL_SIZE as usize - 1] = border_color;
+                            cell
+                        }
+                    } else {
+                        [Rgb565::BLACK; Self::CELL_SIZE as usize]
+                    }
+                })
+            })
+        });
+        display.fill_contiguous(&display.bounding_box(), pixels)
     }
 }
