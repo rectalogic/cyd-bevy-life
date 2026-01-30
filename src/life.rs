@@ -42,6 +42,14 @@ impl Grid {
         });
     }
 
+    pub fn handle_touch(&mut self, point: (u32, u32)) {
+        let cell = (
+            point.0 / Self::CELL_SIZE as u32,
+            point.1 / Self::CELL_SIZE as u32,
+        );
+        self.grid[cell.1 as usize][cell.0 as usize] = 1;
+    }
+
     pub fn update(&mut self) {
         let mut new_grid = [[0u8; Self::GRID_WIDTH]; Self::GRID_HEIGHT];
         #[allow(clippy::needless_range_loop)]

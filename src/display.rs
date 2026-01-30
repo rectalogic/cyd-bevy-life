@@ -2,7 +2,7 @@
 
 use core::{
     fmt,
-    ops::{Deref, DerefMut},
+    ops::{Deref, DerefMut, Range},
 };
 
 use embedded_graphics::{
@@ -31,12 +31,17 @@ use mipidsi::{
     options::{ColorOrder, Orientation, Rotation},
 };
 use static_cell::StaticCell;
+use touchscreen::xpt2046_screen::Xpt2046Screen;
 
-type InternalDisplay<'a> = mipidsi::Display<
+use crate::touch::{TouchSpiDeviceType, Touchscreen};
+
+type DisplayType<'a> = mipidsi::Display<
     SpiInterface<'a, ExclusiveDevice<Spi<'a, Blocking>, Output<'a>, NoDelay>, Output<'a>>,
     ILI9341Rgb565,
     Output<'a>,
 >;
+type Xpt2046ScreenType<'a> =
+    Xpt2046Screen<TouchSpiDeviceType<'a>, DisplayType<'a>, fn((u16, u16)) -> Option<(i32, i32)>>;
 
 static DISPLAY_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
 
@@ -56,12 +61,12 @@ pub struct Peripherals {
 }
 
 pub struct Display<'a> {
-    display: InternalDisplay<'a>,
+    display: Xpt2046ScreenType<'a>,
 }
 
 impl<'a> Display<'a> {
     #[allow(clippy::large_stack_frames)]
-    pub fn new(peripherals: Peripherals) -> Self {
+    pub fn new(peripherals: Peripherals, touchscreen: Touchscreen<'a>) -> Self {
         let display_buffer = DISPLAY_BUFFER.init([0u8; 512]);
         let spi = Spi::new(
             peripherals.spi2,
@@ -100,7 +105,9 @@ impl<'a> Display<'a> {
         let _backlight = Output::new(peripherals.bl, Level::High, OutputConfig::default());
         display.clear(Rgb565::BLACK).expect("display clear");
 
-        Self { display }
+        Self {
+            display: Xpt2046Screen::new(display, touchscreen.0, calibration),
+        }
     }
 
     pub fn message(&mut self, args: fmt::Arguments) -> ! {
@@ -120,8 +127,30 @@ impl<'a> Display<'a> {
     }
 }
 
+// https://docs.rs/map-range/latest/map_range/trait.MapRange.html
+fn map_range(value: u16, from: &Range<u16>, to: &Range<u16>) -> u32 {
+    to.start as u32
+        + ((value - from.start) as u32 * (to.end - to.start) as u32)
+            / (from.end - from.start) as u32
+}
+
+const FROM_RANGE_X: Range<u16> = 0..4095;
+const TO_RANGE_X: Range<u16> = 0..DISPLAY_WIDTH;
+const FROM_RANGE_Y: Range<u16> = 0..3850;
+const TO_RANGE_Y: Range<u16> = 0..DISPLAY_HEIGHT;
+
+pub fn calibration((x, y): (u16, u16)) -> Option<(i32, i32)> {
+    if !FROM_RANGE_X.contains(&x) || !FROM_RANGE_Y.contains(&y) {
+        return None;
+    }
+    Some((
+        map_range(x, &FROM_RANGE_X, &TO_RANGE_X) as i32,
+        map_range(y, &FROM_RANGE_Y, &TO_RANGE_Y) as i32,
+    ))
+}
+
 impl<'a> Deref for Display<'a> {
-    type Target = InternalDisplay<'a>;
+    type Target = Xpt2046ScreenType<'a>;
 
     fn deref(&self) -> &Self::Target {
         &self.display

@@ -38,7 +38,7 @@ embedded-graphics = "0.8.1"
 embedded-hal-bus = "0.3.0"
 format_no_std = "1.2.0"
 bevy = { version = "0.18.0", default-features = false, features = ["default_no_std"] }
-
+touchscreen = { git = "https://github.com/rectalogic/touchscreen.git", ref = "a9dc348", features = ["xpt2046-screen"] }
 
 [profile.dev]
 # Rust debug is too slow.

@@ -40,16 +40,26 @@ async fn main(spawner: Spawner) -> ! {
 
     info!("Embassy initialized!");
 
-    let display = cyd_bevy_life::display::Display::new(cyd_bevy_life::display::Peripherals {
-        spi2: peripherals.SPI2,
-        dc: peripherals.GPIO2,
-        rst: peripherals.GPIO4,
-        miso: peripherals.GPIO12,
-        mosi: peripherals.GPIO13,
-        sclk: peripherals.GPIO14,
-        cs: peripherals.GPIO15,
-        bl: peripherals.GPIO21,
+    let touchscreen = cyd_bevy_life::touch::Touchscreen::new(cyd_bevy_life::touch::Peripherals {
+        spi3: peripherals.SPI3,
+        sclk: peripherals.GPIO25,
+        mosi: peripherals.GPIO32,
+        cs: peripherals.GPIO33,
+        miso: peripherals.GPIO39,
     });
+    let display = cyd_bevy_life::display::Display::new(
+        cyd_bevy_life::display::Peripherals {
+            spi2: peripherals.SPI2,
+            dc: peripherals.GPIO2,
+            rst: peripherals.GPIO4,
+            miso: peripherals.GPIO12,
+            mosi: peripherals.GPIO13,
+            sclk: peripherals.GPIO14,
+            cs: peripherals.GPIO15,
+            bl: peripherals.GPIO21,
+        },
+        touchscreen,
+    );
 
     // TODO: Spawn some tasks
     let _ = spawner;
